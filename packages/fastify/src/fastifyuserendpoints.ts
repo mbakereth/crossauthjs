@@ -1655,7 +1655,7 @@ export class FastifyUserEndpoints {
 
     private async requestPasswordReset(request : FastifyRequest<{ Body: RequestPasswordResetBodyType }>, 
         reply : FastifyReply, 
-        successFn : (res : FastifyReply, user? : User) => void) {
+        successFn : (res : FastifyReply, user? : User) => void) : Promise<void> {
 
         // this has to be enabled in configuration
         if (!this.enablePasswordReset) {
@@ -1674,7 +1674,16 @@ export class FastifyUserEndpoints {
 
         // send password reset email
         try {
-            await this.sessionServer.sessionManager.requestPasswordReset(email);
+            const sent = await this.sessionServer.sessionManager.requestPasswordReset(email);
+            if (!sent) {
+                // fail silently - don't let user know account doesn't support password reset
+                CrossauthLogger.logger.warn(j({
+                    message: "Password reset requested for user who doesn't have password login",
+                    email: request.body.email
+                }))
+            }
+            return 
+
         } catch (e) {
             const ce = CrossauthError.asCrossauthError(e);
             if (ce.code == ErrorCode.UserNotExist) {
