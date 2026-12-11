@@ -1946,6 +1946,7 @@ export class SvelteKitUserEndpoints {
                 username: event.locals.user.username,
                 state: "active",
             };
+            if ("factor1" in formData) delete formData.factor1;
             user = this.sessionServer.updateUserFn(user,
                 event,
                 formData,

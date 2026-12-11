@@ -643,7 +643,8 @@ export class SessionManager {
         if (!this.userStorage) throw new CrossauthError(ErrorCode.Configuration, "Cannot call createUser if no user storage provided");
 
         if (!(this.authenticators[user.factor1])) throw new CrossauthError(ErrorCode.Configuration, "Authenticator cannot create users");
-        if (this.authenticators[user.factor1].skipEmailVerificationOnSignup() == true) {
+        const editableSecrets = this.authenticators[user.factor1].canUpdateSecrets();
+        if (this.authenticators[user.factor1].skipEmailVerificationOnSignup() == true || !editableSecrets) {
             skipEmailVerification = true;
         }
         let secrets = emptyPassword ? undefined : await this.authenticators[user.factor1].createPersistentSecrets(user.username, params, repeatParams);
