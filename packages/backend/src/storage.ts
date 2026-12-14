@@ -54,8 +54,29 @@ export interface UserStorageOptions {
      * Default true.
      */
     normalizeEmail? : boolean,
+
+    /**
+     * If defined, time and method will be stored in this field as JSON
+     * upon successful login.
+     */
+    lastLoginField? : string,
+
+    /**
+     * If defined, time, method and count of last failed login will be
+     * stored in this field as JSON
+     */
+    failedLoginField? : string,
 }
 
+export interface LastLogin {
+    time: Date,
+}
+
+export interface FailedLogin {
+    time: Date,
+    count: number,
+
+}
 /**
  * Base class for place where user details are stored,
  * 
@@ -71,6 +92,9 @@ export abstract class UserStorage {
     readonly adminEditableFields : string[] = [];
     readonly normalizeUsername = true;
     readonly normalizeEmail = true;
+    readonly lastLoginField: string|undefined = undefined;
+    readonly failedLoginField: string|undefined = undefined;
+
     
     /**
      * Constructor
@@ -81,6 +105,8 @@ export abstract class UserStorage {
         setParameter("adminEditableFields", ParamType.JsonArray, this, options, "ADMIN_EDITABLE_FIELDS");
         setParameter("normalizeUsername", ParamType.JsonArray, this, options, "NORMALIZE_USERNAME");
         setParameter("normalizeEmail", ParamType.JsonArray, this, options, "NORMALIZE_EMAIL");
+        setParameter("lastLoginField", ParamType.String, this, options, "LAST_LOGIN_FIELD");
+        setParameter("failedLoginField", ParamType.String, this, options, "FAILED_LOGIN_FIELD");
     }
 
     /**
@@ -205,6 +231,80 @@ export abstract class UserStorage {
     static normalize(str : string) : string {
         return str.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
     }
+
+    /**
+     * Call this to reset the failed login count to 0 and save
+     * @param method the method eg session
+     * @param user the user
+     */
+    async resetFailedLogin(method: string, user: User) {
+        if (this.failedLoginField && method in user.failedLogin) {
+            if (!user.failedLogin) {
+                user.failedLogin = {}
+            }
+            user.failedLogin[method] = {
+                count: 0,
+                time: new Date(),
+            }
+            await this.updateUser({id: user.id, [this.failedLoginField]: JSON.stringify(user.failedLogin)})
+        }
+    }
+
+    /**
+     * Call this to add 1 to the failed login count and save
+     * @param method the method eg session
+     * @param user the user
+     */
+    async incrementFailedLogin(method: string, user: User) {
+        if (this.failedLoginField ) {
+            let count = 0;
+            if (!user.failedLogin) {
+                user.failedLogin = {}
+            }
+            if (method in user.failedLogin) count = user.failedLogin[method].count;
+            user.failedLogin[method] = {
+                count: count+1,
+                time: new Date(),
+            }
+            await this.updateUser({id: user.id, [this.failedLoginField]: JSON.stringify(user.failedLogin)})
+        }
+    }
+
+    /**
+     * Call this to set the last login timestamp and save
+     * @param method the method eg session
+     * @param user the user
+     */
+    async updateLastLogin(method: string, user: User) {
+        if (this.lastLoginField ) {
+            if (!user.lastLogin) {
+                user.lastLogin = {}
+            }
+            user.lastLogin[method] = {
+                time: new Date(),
+            }
+            await this.updateUser({id: user.id, [this.lastLoginField]: JSON.stringify(user.lastLogin)})
+        }
+    }
+
+    protected parseLastAndFailedLogin(user: User) {
+        const dateTimeReviver = function (key: string, value: string) {
+            if (key === 'time') {
+                return new Date(Date.parse(value))
+            }
+            return value;
+        }
+        if (this.lastLoginField) {
+            user.lastLogin = JSON.parse(user[this.lastLoginField], dateTimeReviver);
+            console.log("Last Login", user.lastLogin)
+        }
+        if (this.failedLoginField) {
+            user.failedLogin = JSON.parse(user[this.failedLoginField], dateTimeReviver);
+            console.log("Failed Login", user.lastLogin)
+        }
+
+    }
+    
 }
 
 /**

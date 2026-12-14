@@ -281,7 +281,28 @@ export class SessionManager {
             }
             if (userInputFields.username == "") throw new CrossauthError(ErrorCode.UserNotExist);
             CrossauthLogger.logger.debug(j({message: "Authenticating with " + (user?.factor1??defaultAuth)}))
-            await this.authenticators[user?.factor1??defaultAuth].authenticateUser(userInputFields, secrets, params);
+            try {
+                await this.authenticators[user?.factor1??defaultAuth].authenticateUser(userInputFields, secrets, params);
+            } catch (e) {
+                const ce = CrossauthError.asCrossauthError(e)
+                if (ce.code == ErrorCode.PasswordInvalid && this.userStorage.failedLoginField) {
+
+                    // update failed login
+                    try {
+                        await this.userStorage.incrementFailedLogin("session", user)
+                    } catch (e1) {
+                        const ce1 = CrossauthError.asCrossauthError(e1)
+                        CrossauthLogger.logger.warn(j({
+                            message: "Failed updating failed login field for user",
+                            user: user.username,
+                            userid: user.id,
+                            cerr: ce1,
+                        }))
+                        CrossauthLogger.logger.debug(j({err: ce1}))
+                    }
+                }
+                throw(ce);
+            }
             /*let userAndSecrets = await this.userStorage.getUserByUsername(username, {skipActiveCheck: true, skipEmailVerifiedCheck: true});
             secrets = userAndSecrets.secrets;
             user = userAndSecrets.user;*/    
@@ -295,6 +316,25 @@ export class SessionManager {
             let userAndSecrets = await this.userStorage.getUserByUsername(user.username, {skipActiveCheck: true, skipEmailVerifiedCheck: true});
             secrets = userAndSecrets.secrets;
 
+        }
+
+        // set last login and reset failed login
+        try {
+            if (this.userStorage.lastLoginField) {
+                await this.userStorage.updateLastLogin("session", user)
+            }
+            if (this.userStorage.failedLoginField) {
+                await this.userStorage.resetFailedLogin("session", user)
+            }
+        } catch (e) {
+            const ce = CrossauthError.asCrossauthError(e)
+            CrossauthLogger.logger.warn(j({
+                message: "Couldn't set last login and/or reset failed login",
+                user: user.username,
+                userid: user.id,
+                cerr: ce,
+            }))
+            CrossauthLogger.logger.debug(j({err: ce}))
         }
 
         // create a session ID - bound to user if no 2FA and no password change required, anonymous otherwise
@@ -849,6 +889,15 @@ export class SessionManager {
             await this.tokenEmailer?.sendEmailVerificationToken(user.id, undefined)
         }
         await this.keyStorage.updateData(SessionCookie.hashSessionId(key.value), "2fa", undefined);
+
+        // set last login and reset failed login
+        if (this.userStorage.lastLoginField) {
+            await this.userStorage.updateLastLogin("session", user)
+        }
+        if (this.userStorage.failedLoginField) {
+            await this.userStorage.resetFailedLogin("session", user)
+        }
+
         return {...user, ...newUser};
     }
 
@@ -1017,7 +1066,28 @@ export class SessionManager {
             }
         const authenticator = this.authenticators[factor2];
         if (!authenticator) throw new CrossauthError(ErrorCode.Configuration, "Second factor " + factor2 + " not enabled");
-        await authenticator.authenticateUser(user, {...secrets, ...data}, params);
+        try {
+            await authenticator.authenticateUser(user, {...secrets, ...data}, params);
+        } catch (e) {
+            const ce = CrossauthError.asCrossauthError(e)
+            if ([ErrorCode.PasswordInvalid, ErrorCode.InvalidToken, ErrorCode.Expired].includes(ce.code) && this.userStorage.failedLoginField) {
+
+                // update failed login
+                try {
+                    await this.userStorage.incrementFailedLogin("session", user)
+                } catch (e1) {
+                    const ce1 = CrossauthError.asCrossauthError(e1)
+                    CrossauthLogger.logger.warn(j({
+                        message: "Failed updating failed login field for user",
+                        user: user.username,
+                        userid: user.id,
+                        cerr: ce1,
+                    }))
+                    CrossauthLogger.logger.debug(j({err: ce1}))
+                }
+            }
+            throw(ce);
+        }
 
         const newSessionKey = await this.session.createSessionKey(user.id, extraFields);
         await this.keyStorage.deleteKey(SessionCookie.hashSessionId(key.value));

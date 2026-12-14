@@ -114,6 +114,7 @@ export class InMemoryUserStorage extends UserStorage {
                 throw new CrossauthError(ErrorCode.UserNotActive);
             }
             const secrets = this.secretsByUsername[username_normalized];
+            this.parseLastAndFailedLogin(user as User)
             return {user: {...user}, secrets: {userid: user.id, ...secrets}};
         }
 
@@ -144,6 +145,9 @@ export class InMemoryUserStorage extends UserStorage {
                 throw new CrossauthError(ErrorCode.UserNotActive);
             }
             const secrets = this.secretsByEmail[email_normalized];
+
+            this.parseLastAndFailedLogin(user as User)
+
             return {user: {...user}, secrets: {userid: user.id, ...secrets}};
         }
 

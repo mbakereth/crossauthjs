@@ -210,6 +210,7 @@ export class DbUserStorage extends UserStorage {
                     state
                 };
                 if (!user) throw new CrossauthError(ErrorCode.UserNotExist);
+                this.parseLastAndFailedLogin(user as User)
 
                 // get secrets
                 params = this.dbPool.parameters();

@@ -142,6 +142,8 @@ export class PrismaUserStorage extends UserStorage {
                 include,
             });
 
+            this.parseLastAndFailedLogin(prismaUser as User)
+            
         }  catch (e) {
             console.log(e)
             //if (e instanceof Prisma.PrismaClientKnownRequestError) {

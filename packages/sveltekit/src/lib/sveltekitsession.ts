@@ -858,7 +858,23 @@ export class SvelteKitSessionServer implements SvelteKitSessionAdapter {
                                 }
                                 
                         }
-    
+
+                        // update last activity
+                        try { 
+                            if (this.sessionManager.session.idleTimeout > 0)
+                            {
+                                await this.sessionManager.updateSessionActivity(sessionId)
+                            }
+                        } catch (e1) {
+                            const ce1 = CrossauthError.asCrossauthError(e1);
+                            CrossauthLogger.logger.warn(j({
+                                message: "Unable to update last activity for session",
+                                ...logClient(event),
+                                hashOfSessionId: this.getHashOfSessionId(event),
+                                cerr: ce1,
+                            }));
+                            CrossauthLogger.logger.debug(j({err: ce1}))
+                        }
                     }
 
                     event.locals.sessionId = sessionId;

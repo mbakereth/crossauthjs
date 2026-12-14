@@ -1138,6 +1138,23 @@ export class FastifySessionServer implements FastifySessionAdapter {
                         message: "Valid session id",
                         user: user?.username
                     }));
+
+                    // update last activity
+                    try {
+                        if (this.sessionManager.session.idleTimeout > 0)
+                        {
+                            await this.sessionManager.updateSessionActivity(sessionId)
+                        }
+                    } catch (e1) {
+                        const ce1 = CrossauthError.asCrossauthError(e1);
+                        CrossauthLogger.logger.warn(j({
+                            message: "Unable to update last activity for session",
+                            ...logClient(request),
+                            hashOfSessionId: this.getHashOfSessionId(request),
+                            cerr: ce1,
+                        }));
+                        CrossauthLogger.logger.debug(j({err: ce1}))
+                    }
                 } catch (e) {
                     CrossauthLogger.logger.warn(j({
                         message: "Invalid session cookie received",
@@ -1147,6 +1164,7 @@ export class FastifySessionServer implements FastifySessionAdapter {
                     }));
                     reply.clearCookie(this.sessionManager.sessionCookieName);
                 }
+
 
                 // check if there is a known device cookie
                 let haveKnownDevice = false;
