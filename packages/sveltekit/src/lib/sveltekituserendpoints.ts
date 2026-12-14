@@ -1408,24 +1408,43 @@ export class SvelteKitUserEndpoints {
             }
 
             // Send password reset email
-            await this.sessionServer.sessionManager.requestPasswordReset(email);
+            let sent = await this.sessionServer.sessionManager.requestPasswordReset(email);
+            if (!sent) {
+                // fail silently
+                CrossauthLogger.logger.warn(j({message: "Request password for user who does not have password login",
+                    email,
+                    ...loggedActionCode(LoggedActionCode.StartPasswordReset),
+                }));
+
+            } else {
             CrossauthLogger.logger.info(j({
                 message: "Password reset token sent", 
                 ...loggedActionCode(LoggedActionCode.StartPasswordReset),
                 email: email, 
             }))
+            }
 
 
             return { formData, ok: true };
 
         } catch (e) {
             let ce = CrossauthError.asCrossauthError(e, "Couldn't log in");
-            CrossauthLogger.logger.debug(j({err: e}));
-            logAsWarnOrError(ce, j({message: "Request password reset failed",
-                email,
-                cerr: e,
-                ...loggedActionCode(LoggedActionCode.StartPasswordReset),
-            }));
+
+            if (ce.code == ErrorCode.UserNotExist) {
+                // fail silently - don't let user know email doesn't exist
+                CrossauthLogger.logger.warn(j({
+                    message: "Password reset requested for invalid email",
+                    email: email
+                }))
+                return { formData, ok: true };
+            } else {
+                CrossauthLogger.logger.debug(j({err: e}));
+                logAsWarnOrError(ce, j({message: "Request password reset failed",
+                    email,
+                    cerr: e,
+                    ...loggedActionCode(LoggedActionCode.StartPasswordReset),
+                }));
+            }
             return {
                 error: ce.message,
                 errorCode: ce.code,
@@ -1946,6 +1965,7 @@ export class SvelteKitUserEndpoints {
                 username: event.locals.user.username,
                 state: "active",
             };
+            if ("factor1" in formData) delete formData.factor1;
             user = this.sessionServer.updateUserFn(user,
                 event,
                 formData,

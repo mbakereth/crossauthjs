@@ -802,6 +802,7 @@ export class SvelteKitAdminEndpoints {
             }
 
             const secretNames = this.sessionServer.authenticators[user.factor1].secretNames();
+            const editableSecrets = this.sessionServer.authenticators[user.factor1].canUpdateSecrets()
             let hasSecrets = true;
             for (let secret of secretNames) {
                 if (!formData[secret] && !formData["repeat_"+secret]) hasSecrets = false;
@@ -825,7 +826,7 @@ export class SvelteKitAdminEndpoints {
 
             // If a password wasn't given, force the user to do a passowrd
             // reset on login
-            if (!hasSecrets) {
+            if (!hasSecrets && editableSecrets) { 
                 if (formData.factor2 == undefined) user.state =UserState.passwordResetNeeded;
                 else user.state =UserState.passwordAndFactor2ResetNeeded;
             } else if (formData.factor2 != undefined) user.state =UserState.factor2ResetNeeded;
@@ -841,7 +842,7 @@ export class SvelteKitAdminEndpoints {
             const newUser = await this.sessionServer.sessionManager.createUser(user,
                 formData, repeatSecrets, true, !hasSecrets);
     
-            if (!hasSecrets) {
+            if (!hasSecrets && editableSecrets) {
                 let email = formData.username;
                 let column = "username"
                 if ("user_email" in formData) {

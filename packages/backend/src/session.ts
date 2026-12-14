@@ -683,7 +683,8 @@ export class SessionManager {
         if (!this.userStorage) throw new CrossauthError(ErrorCode.Configuration, "Cannot call createUser if no user storage provided");
 
         if (!(this.authenticators[user.factor1])) throw new CrossauthError(ErrorCode.Configuration, "Authenticator cannot create users");
-        if (this.authenticators[user.factor1].skipEmailVerificationOnSignup() == true) {
+        const editableSecrets = this.authenticators[user.factor1].canUpdateSecrets();
+        if (this.authenticators[user.factor1].skipEmailVerificationOnSignup() == true || !editableSecrets) {
             skipEmailVerification = true;
         }
         let secrets = emptyPassword ? undefined : await this.authenticators[user.factor1].createPersistentSecrets(user.username, params, repeatParams);
@@ -1115,7 +1116,7 @@ export class SessionManager {
      * Sends a password reset token
      * @param email the user's email (where the token will be sent)
 .     */
-    async requestPasswordReset(email : string, column = "") : Promise<void> {
+    async requestPasswordReset(email : string, column = "") : Promise<boolean> {
         if (!this.userStorage) throw new CrossauthError(ErrorCode.Configuration, "Cannot call requestPasswordReset if no user storage provided");
         if (column == "") column = this.passwordResetColumn;
         if (column == "") column = "email";
@@ -1127,7 +1128,12 @@ export class SessionManager {
         if (user.state != UserState.active && user.state != UserState.passwordResetNeeded && user.state != UserState.passwordAndFactor2ResetNeeded) {
             throw new CrossauthError(ErrorCode.UserNotActive);
         }
-        await this.tokenEmailer?.sendPasswordResetToken(user.id);
+        if (user.factor1 in this.authenticators && this.authenticators[user.factor1].canUpdateSecrets()) {
+            await this.tokenEmailer?.sendPasswordResetToken(user.id);
+            return true;
+        } else {
+            return false;
+        }
     }
 
     /**
