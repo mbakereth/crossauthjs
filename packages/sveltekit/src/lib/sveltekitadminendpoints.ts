@@ -905,7 +905,10 @@ export class SvelteKitAdminEndpoints {
 
             userid = event.params.id;
             if (!userid) throw new CrossauthError(ErrorCode.BadRequest, "User ID is undefined");
-            const ret = this.sessionServer.userStorage.getUserById(userid)
+            const ret = this.sessionServer.userStorage.getUserById(userid, {
+                skipEmailVerifiedCheck: true,
+                skipActiveCheck: true,
+            })
             username = (await ret).user.username;
 
             // throw an error if the CSRF token is invalid
