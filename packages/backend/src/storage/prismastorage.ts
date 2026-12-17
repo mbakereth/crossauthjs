@@ -145,14 +145,15 @@ export class PrismaUserStorage extends UserStorage {
             this.parseLastAndFailedLogin(prismaUser as User)
             
         }  catch (e) {
-            console.log(e)
             //if (e instanceof Prisma.PrismaClientKnownRequestError) {
             if (typeof(e) == "object" && e?.constructor.name == "PrismaClientInitializationError") {
                 CrossauthLogger.logger.debug(j({err: e, constructor: e?.constructor.name}))
                 CrossauthLogger.logger.error(j({cerr: e}))
                 error = new CrossauthError(ErrorCode.Connection, "Couldn't connect to database server"); 
             }
-            else if (typeof(e) == "object" && e?.constructor.name == "PrismaClientInitializationError") {
+            // P2025 is "record not found", which means the user does not exist
+            else if (typeof(e) == "object" && e?.constructor.name == "PrismaClientKnownRequestError"
+                && (e as {code?: string}).code != "P2025") {
                 CrossauthLogger.logger.debug(j({err: e}))
                 CrossauthLogger.logger.error(j({cerr: e}))
                 error = new CrossauthError(ErrorCode.Connection, "Received error from database"); 
@@ -342,7 +343,6 @@ export class PrismaUserStorage extends UserStorage {
                 });
             }
         } catch (e) {
-            console.log(e)
             CrossauthLogger.logger.debug(j({err: e}));
             throw new CrossauthError(ErrorCode.Connection, "Error updating user");
         }
@@ -646,7 +646,8 @@ export class PrismaKeyStorage extends KeyStorage {
         try {
             let prismaData : {[key : string] : any} = {
                 //[this.useridForeignKeyColumn] : userid,
-                user: {connect: {id: userid}},
+                // keys need not belong to a user: connecting to an undefined id is invalid
+                ...(userid != undefined ? {user: {connect: {id: userid}}} : {}),
                 value : value,
                 created : created,
                 expires : expires??null,

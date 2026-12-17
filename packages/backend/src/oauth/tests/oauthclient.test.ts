@@ -52,8 +52,8 @@ test('OAuthClient.startAuthorizationCodeFlow', async () => {
     expect(state?.length).toBeGreaterThan(0);
 
     //fetchMocker.mockResponseOnce((req) => (req.body??"{}").toString());
-    fetchMocker.mockResponseOnce((req) => {
-        const params = JSON.parse((req.body??"{}").toString());
+    fetchMocker.mockResponseOnce(async (req) => {
+        const params = JSON.parse((await req.text()) || "{}");
         if (params.code != code) return "{}";
         return JSON.stringify({
             access_token: access_token,
@@ -108,8 +108,8 @@ test('OAuthClient.passwordFlow', async () => {
     expect(url).toBeDefined();
     expect(state?.length).toBeGreaterThan(0);
 
-    fetchMocker.mockResponseOnce((req) => {
-        const params = JSON.parse((req.body??"{}").toString());
+    fetchMocker.mockResponseOnce(async (req) => {
+        const params = JSON.parse((await req.text()) || "{}");
         if (params.username != "bob" || params.password != "bobPass123") return {};
         return JSON.stringify({
             access_token: "dummy",

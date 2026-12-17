@@ -10,7 +10,9 @@ allowBuilds:
   sqlite3: true
   svelte-preprocess: true
 ignoredBuiltDependencies:
-  - better-sqlite3
   - prisma
 onlyBuiltDependencies:
   - better-sqlite3
+overrides:
+  proxy-addr: ^2.0.8
+  cross-spawn@^7: ^7.1.0

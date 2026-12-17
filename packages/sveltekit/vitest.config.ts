@@ -7,6 +7,7 @@ export default defineConfig({
     tsconfigRaw: '{}',
   },*/
   test: {
+    include: ['src/**/*.{test,spec}.{js,ts}'],
     clearMocks: true,
     globals: true,
     //setupFiles: ['dotenv-flow/config'] //this line,

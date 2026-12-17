@@ -124,7 +124,7 @@ function error(status : number, text : string) {
 
 export async function makeServer(makeSession=true, makeApiKey=false, makeOAuthServer=false, makeOAuthClient=false, options={}) {
     const keyStorage = new InMemoryKeyStorage();
-    const userStorage = new InMemoryUserStorage();
+    const userStorage = new InMemoryUserStorage({userEditableFields: ["email", "dummyField"]});
     const clientStorage = new InMemoryOAuthClientStorage();
     const authStorage = new InMemoryOAuthAuthorizationStorage();
     if (makeOAuthServer) await createClients(clientStorage);

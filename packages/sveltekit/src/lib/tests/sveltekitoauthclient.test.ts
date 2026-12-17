@@ -8,12 +8,20 @@ import { test, expect , vi, beforeAll, afterEach} from 'vitest';
 let fetchMocker = createFetchMock(vi);
 fetchMocker.enableMocks();
 
+// vitest-fetch-mock passes a native Request, whose body is a stream
+async function requestBody(request : Request) {
+    const text = await request.text();
+    return text ? JSON.parse(text) : "{}";
+}
+
 beforeAll(async () => {
     fetchMocker.doMock();
 });
 
 afterEach(async () => {
     vi.restoreAllMocks();
+    // since vitest 3, restoreAllMocks no longer discards unused mockResponseOnce responses
+    fetchMocker.resetMocks();
 });
 
 export async function oauthLogin (options = {}) {
@@ -26,7 +34,7 @@ export async function oauthLogin (options = {}) {
     //fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
     fetchMocker.mockResponseOnce(async (request) => {
         // call token with password flow
-        const body = JSON.parse(request.body?.toString() ?? "{}");
+        const body = JSON.parse((await request.text()) || "{}");
         const firstTokenResponse = await authServer.tokenEndpoint({
             grantType: body.grant_type, 
             client_id : body.client_id, 
@@ -149,7 +157,7 @@ test('SvelteKitClient.clientCredentials_post', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, body: JSON.parse(await request.text())})});
 
     // clientCredentialsFlow post endpoint
     let postRequest = new Request(`http://server.com/clientCredentialsFlow`, {
@@ -186,7 +194,7 @@ test('SvelteKitClient.clientCredentials_action', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, body: JSON.parse(await request.text())})});
 
     // clientCredentialsFlow post endpoint
     let postRequest = new Request(`http://server.com/clientCredentialsFlow`, {
@@ -216,7 +224,7 @@ test('SvelteKitClient.refreshTokenFlow_post', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, body: JSON.parse(await request.text())})});
 
     const {csrfToken, csrfCookieValue} = await getCsrfToken(server, resolver, handle);
     // clientCredentialsFlow post endpoint
@@ -262,7 +270,7 @@ test('SvelteKitClient.refreshTokenFlow_action', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, body: JSON.parse(await request.text())})});
 
     // refresh token flow post endpoint
     let postRequest = new Request(`http://server.com/refreshTokenFlow`, {
@@ -292,7 +300,7 @@ test('SvelteKitClient.passwordFlow_post', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, body: JSON.parse(await request.text())})});
 
     // password flow post endpoint
     let postRequest = new Request(`http://server.com/passwordFlowFlow`, {
@@ -334,7 +342,7 @@ test('SvelteKitClient.passwordFlow_action', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, body: JSON.parse(await request.text())})});
 
     // password flow post endpoint
     let postRequest = new Request(`http://server.com/passwordFlowFlow`, {
@@ -367,7 +375,7 @@ test('SvelteKitClient.passwordMfaFlow_post', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, body: JSON.parse(await request.text())})});
 
     // password flow post endpoint
     let postRequest = new Request(`http://server.com/passwordFlowFlow`, {
@@ -478,7 +486,7 @@ test('SvelteKitClient.refreshIfExpired_post', async () => {
     //fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
     fetchMocker.mockResponseOnce(async (request) => {
         // call token with refresj tolken flow 
-        const body = JSON.parse(request.body?.toString() ?? "{}");
+        const body = JSON.parse((await request.text()) || "{}");
         const resp2 = await authServer.tokenEndpoint({
             grantType: body.grant_type, 
             client_id : body.client_id, 
@@ -530,7 +538,7 @@ test('SvelteKitClient.refreshIfNotExpired_post', async () => {
     //fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
     fetchMocker.mockResponseOnce(async (request) => {
         // call token with refresj tolken flow 
-        const body = JSON.parse(request.body?.toString() ?? "{}");
+        const body = JSON.parse((await request.text()) || "{}");
         const resp2 = await authServer.tokenEndpoint({
             grantType: body.grant_type, 
             client_id : body.client_id, 
@@ -574,7 +582,7 @@ test('SvelteKitClient.autoRefreshTokens_post', async () => {
     //fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
     fetchMocker.mockResponseOnce(async (request) => {
         // call token with refresj tolken flow 
-        const body = JSON.parse(request.body?.toString() ?? "{}");
+        const body = JSON.parse((await request.text()) || "{}");
         const resp2 = await authServer.tokenEndpoint({
             grantType: body.grant_type, 
             client_id : body.client_id, 
@@ -613,7 +621,7 @@ test('SvelteKitClient.bff_post', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: JSON.parse(await request.text())})});
 
     // password flow post endpoint
     let postRequest = new Request(`http://server.com/bff/method`, {
@@ -643,7 +651,7 @@ test('SvelteKitClient.bff_get', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/bff/method?param1=a&param2=a+b`, {
@@ -667,7 +675,7 @@ test('SvelteKitClient.bffEndpoint_post', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: JSON.parse(await request.text())})});
 
     // password flow post endpoint
     let postRequest = new Request(`http://server.com/bff/method`, {
@@ -697,7 +705,7 @@ test('SvelteKitClient.allBffEndpoint_get', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/bff/method1?param1=a&param2=a+b`, {
@@ -721,7 +729,7 @@ test('SvelteKitClient.allBffEndpoint_subget', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/bff/method2/a?param1=a&param2=a+b`, {
@@ -745,7 +753,7 @@ test('SvelteKitClient.allBffEndpoint_invalidget', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/bff/method3?param1=a&param2=a+b`, {
@@ -766,7 +774,7 @@ test('SvelteKitClient.accessToken', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/accessToken`, {
@@ -789,7 +797,7 @@ test('SvelteKitClient.haveAccessToken', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/haveAccessToken`, {
@@ -812,7 +820,7 @@ test('SvelteKitClient.refreshTokenNotAllowed', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/accessToken`, {
@@ -835,7 +843,7 @@ test('SvelteKitClient.dontHaveRefreshToken', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/haveAccessToken`, {
@@ -858,7 +866,7 @@ test('SvelteKitClient.dontHaveIdToken', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/haveAccessToken`, {
@@ -881,7 +889,7 @@ test('SvelteKitClient.idToken', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/idToken`, {
@@ -902,7 +910,7 @@ test('SvelteKitClient.tokens', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // password flow post endpoint
     let getRequest = new Request(`http://server.com/tokens`, {
@@ -930,7 +938,7 @@ test('SvelteKitClient.deviceCodeFlow', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, method: request.method, body: request.body? JSON.parse(request.body.toString()) : "{}"})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, method: request.method, body: await requestBody(request)})});
 
     // start device flow - device_authorization call
     let postRequest = new Request(`http://server.com/dummy`, {

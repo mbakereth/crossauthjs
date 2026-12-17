@@ -211,7 +211,7 @@ test('FastifyOAuthClient.clientCredentialsFlow', async () => {
     const {csrfCookie, csrfToken} = await getCsrf(res);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
+    fetchMocker.mockResponseOnce(async (request) => {return JSON.stringify({url: request.url, body: JSON.parse(await request.text())})});
     res = await server.app.inject({ method: "POST", url: "/clientcredflow", cookies: {CSRFTOKEN: csrfCookie}, payload: {
         csrfToken: csrfToken,
         scope: "read write",
@@ -250,7 +250,7 @@ test('FastifyOAuthClient.passwordFlow', async () => {
     const {csrfCookie, csrfToken} = getCsrf(res);
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())}));
+    fetchMocker.mockResponseOnce(async (request) => JSON.stringify({url: request.url, body: JSON.parse(await request.text())}));
     res = await server.app.inject({ method: "POST", url: "/passwordflow", cookies: {CSRFTOKEN: csrfCookie}, payload: {
         csrfToken: csrfToken,
         scope: "read write",
@@ -308,7 +308,7 @@ test('FastifyOAuthClient.refreshIfExpiredIsExpired', async () => {
 
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
 
-    fetchMocker.mockResponseOnce((request) => JSON.stringify({url: request.url, expires_in: 60_000, access_token: JSON.parse(request.body?.toString()??"{}")}));
+    fetchMocker.mockResponseOnce(async (request) => JSON.stringify({url: request.url, expires_in: 60_000, access_token: JSON.parse((await request.text()) || "{}")}));
     if (server.oAuthClient) server.oAuthClient["receiveTokenFn"] = receiveFn;
     // @ts-ignore
     let res = await server.oAuthClient?.refresh(null, null, true, true, refresh_token, Date.now()-10000);
@@ -531,7 +531,7 @@ test('FastifyOAuthClient.bffPost', async () => {
     expect(body.template).toBe("passwordflow.njk");
     const {csrfCookie, csrfToken} = getCsrf(res);
 
-    fetchMocker.mockResponseOnce((req) => {return JSON.stringify({ok: true, url: req.url, authHeader: req.headers.get("Authorization"), body: req.body?.toString()??"{}" })});
+    fetchMocker.mockResponseOnce(async (req) => {return JSON.stringify({ok: true, url: req.url, authHeader: req.headers.get("Authorization"), body: (await req.text()) || "{}" })});
     let headers : {[key:string]:string}= {};
     headers[CSRFHEADER] = csrfToken;
     res = await server.app.inject({ 
@@ -563,7 +563,7 @@ test('FastifyOAuthClient.deviceCodeFlow', async () => {
     if (server.oAuthClient) await server.oAuthClient.loadConfig(oidcConfiguration);
     
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())}));
+    fetchMocker.mockResponseOnce(async (request) => JSON.stringify({url: request.url, body: JSON.parse(await request.text())}));
 
     // start device flow
     res = await server.app.inject({ method: "POST", 
@@ -587,7 +587,7 @@ test('FastifyOAuthClient.deviceCodeFlow', async () => {
     expect(authResp.user_code).toBeDefined();
 
     // @ts-ignore
-    fetchMocker.mockResponseOnce((request) => JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())}));
+    fetchMocker.mockResponseOnce(async (request) => JSON.stringify({url: request.url, body: JSON.parse(await request.text())}));
 
     // poll device flow
     res = await server.app.inject({ method: "POST", 

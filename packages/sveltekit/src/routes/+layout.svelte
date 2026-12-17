@@ -1,10 +1,9 @@
-<script>
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  let { children }: { children: Snippet } = $props();
 </script>
 <svelte:head>
   <title>Crossauth Svelte Package</title>
 </svelte:head>
 
-<slot />
-  
-<style>
-</style>
+{@render children()}

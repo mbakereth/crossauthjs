@@ -20,9 +20,6 @@ export default defineConfig({
 		include: ['src/**/*.{test,spec}.{js,ts}'],
 		globals: true,
 		environment: 'happy-dom',
-	},
-  resolve: {
-    preserveSymlinks: true,
-  }
+	}
 
 });

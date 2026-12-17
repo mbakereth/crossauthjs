@@ -1682,7 +1682,6 @@ export class FastifyUserEndpoints {
                     email: request.body.email
                 }))
             }
-            return 
 
         } catch (e) {
             const ce = CrossauthError.asCrossauthError(e);

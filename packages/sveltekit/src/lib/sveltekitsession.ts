@@ -1644,6 +1644,14 @@ export class SvelteKitSessionServer implements SvelteKitSessionAdapter {
     }
 }
 
-export function logClient(event: RequestEvent): {user: string|undefined, userid: string|number|undefined, ip: string} {
-    return {user: event.locals.user?.username, userid: event.locals.user?.id, ip: event.getClientAddress()}
+export function logClient(event: RequestEvent): {user: string|undefined, userid: string|number|undefined, ip: string|undefined} {
+    // getClientAddress() throws where the adapter cannot provide an address
+    // (eg when prerendering).  Logging must never break request handling.
+    let ip : string|undefined = undefined;
+    try {
+        ip = event.getClientAddress();
+    } catch (e) {
+        ip = undefined;
+    }
+    return {user: event.locals.user?.username, userid: event.locals.user?.id, ip: ip}
 }

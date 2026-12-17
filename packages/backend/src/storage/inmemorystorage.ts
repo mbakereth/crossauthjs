@@ -56,13 +56,14 @@ export class InMemoryUserStorage extends UserStorage {
                 throw new CrossauthError(ErrorCode.UserExists);
             }
         }
-        if ("email" in user && user.email && this.normalizeEmail) {
-            emailField = "email_normalized"
-            user.email_normalized = UserStorage.normalize(user.email);
-            if (user.email_normalized in this.getUserByEmail) {
+        if ("email" in user && user.email) {
+            if (this.normalizeEmail) {
+                emailField = "email_normalized"
+                user.email_normalized = UserStorage.normalize(user.email);
+            }
+            if (user[emailField] in this.usersByEmail) {
                 throw new CrossauthError(ErrorCode.UserExists);
             }
-
         }
 
         const userToStore = {id: user.username, ...user}
@@ -199,18 +200,36 @@ export class InMemoryUserStorage extends UserStorage {
             newUser.username_normalized = UserStorage.normalize(String(newUser.id));
             usernameField = "username_normalized";
         }
+        const emailField = this.normalizeEmail ? "email_normalized" : "email";
         if ("email" in newUser && newUser.email && this.normalizeEmail) {
             newUser.email_normalized = UserStorage.normalize(newUser.email);
         }
         if (newUser[usernameField] && newUser[usernameField] in this.usersByUsername) {
+            const storedUser = this.usersByUsername[newUser[usernameField]];
+            const oldEmailKey : string|undefined = storedUser.email ? storedUser[emailField] : undefined;
+            const newEmailKey : string|undefined = "email" in newUser ? (newUser.email ? newUser[emailField] : undefined) : oldEmailKey;
+            if (newEmailKey != oldEmailKey && newEmailKey != undefined && newEmailKey in this.usersByEmail) {
+                throw new CrossauthError(ErrorCode.UserExists);
+            }
+
             for (let field in newUser) {
-                this.usersByUsername[newUser[usernameField]][field] = newUser[field];
+                storedUser[field] = newUser[field];
             }
             if (secrets) {
                 this.secretsByUsername[newUser[usernameField]] = {
                     ...this.secretsByUsername[newUser[usernameField]],
                     ...secrets,
                 }
+            }
+
+            // keep the email index in step with the username index
+            if (oldEmailKey != undefined && oldEmailKey != newEmailKey) {
+                delete this.usersByEmail[oldEmailKey];
+                delete this.secretsByEmail[oldEmailKey];
+            }
+            if (newEmailKey != undefined) {
+                this.usersByEmail[newEmailKey] = storedUser;
+                this.secretsByEmail[newEmailKey] = this.secretsByUsername[newUser[usernameField]];
             }
         }
     }

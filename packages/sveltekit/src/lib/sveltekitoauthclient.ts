@@ -1722,6 +1722,8 @@ export class SvelteKitOAuthClient extends OAuthClientBackend {
     async tokensResponse(event : RequestEvent, token: string|string[]) : Promise<Response> {
         const resp = await this.tokens(event, token);
         if (resp.body) return json(resp.body, {status: resp.status});
+        // a 204 response may not have a body
+        if (resp.status == 204) return new Response(null, {status: 204});
         return json({error: "null body"}, {status: resp.status});
     }
 

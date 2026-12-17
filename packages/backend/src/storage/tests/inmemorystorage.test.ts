@@ -32,6 +32,38 @@ test('InMemoryUserStorage.updateUser', async () => {
     expect(bob2.dummyField).toBe("def");
 });
 
+test('InMemoryUserStorage.createUserDuplicateEmail', async () => {
+    const storage = await getTestUserStorage();
+    await expect(async () => {
+        await storage.createUser({username: "bob2", email: "Bob@Bob.com", state: "active", factor1: "localpassword"});
+    }).rejects.toThrowError();
+    await expect(storage.getUserByUsername("bob2")).rejects.toThrowError();
+});
+
+test('InMemoryUserStorage.updateUserEmail', async () => {
+    const storage = await getTestUserStorage();
+    await storage.updateUser({id: "bob", email: "bob1@bob.com"});
+    const {user} = await storage.getUserByEmail("bob1@bob.com");
+    expect(user.username).toBe("bob");
+    await expect(storage.getUserByEmail("bob@bob.com")).rejects.toThrowError();
+});
+
+test('InMemoryUserStorage.updateUserEmailToExisting', async () => {
+    const storage = await getTestUserStorage();
+    await expect(storage.updateUser({id: "bob", email: "alice@alice.com"})).rejects.toThrowError();
+    const {user} = await storage.getUserByEmail("alice@alice.com");
+    expect(user.username).toBe("alice");
+});
+
+test('InMemoryUserStorage.updateSecretsVisibleByEmail', async () => {
+    const storage = await getTestUserStorage();
+    await storage.updateUser({id: "bob"}, {password: "newHash"});
+    const {secrets: byUsername} = await storage.getUserByUsername("bob");
+    const {secrets: byEmail} = await storage.getUserByEmail("bob@bob.com");
+    expect(byUsername.password).toBe("newHash");
+    expect(byEmail.password).toBe("newHash");
+});
+
 
 test('InMemoryKeyStorage.createGetAndDeleteSession', async () => {
     const key = "ABCDEF123";

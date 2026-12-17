@@ -111,7 +111,7 @@ export class MockRequestEvent<
     cookies: Cookies;
     fetch: typeof fetch;
     getClientAddress(): string {
-        throw new Error('Method not implemented.');
+        return "127.0.0.1";
     }
     locals: App.Locals;
     params: Params;

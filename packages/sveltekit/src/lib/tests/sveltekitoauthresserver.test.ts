@@ -27,7 +27,7 @@ export async function oauthLogin () {
     //fetchMocker.mockResponseOnce((request) => {return JSON.stringify({url: request.url, body: JSON.parse(request.body.toString())})});
     fetchMocker.mockResponseOnce(async (request) => {
         // call token with password flow
-        const body = JSON.parse(request.body?.toString() ?? "{}");
+        const body = JSON.parse((await request.text()) || "{}");
         const firstTokenResponse = await authServer.tokenEndpoint({
             grantType: body.grant_type, 
             client_id : body.client_id, 
